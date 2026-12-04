@@ -85,18 +85,17 @@ class SharedSdkTest {
             instrumentation.removeMonitor(monitor)
         }
     }
-    @Test fun homeworkAttachmentsSaveInPublicDownloadsWithoutOverwriting() {
+    @Test fun homeworkAttachmentsOverwriteSameNameInPublicDownloads() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         if(android.os.Build.VERSION.SDK_INT<29)return
         val name="2026-11-18_作业下载测试_${System.nanoTime()}_图一.png"
         val created=mutableListOf<android.net.Uri>()
         try {
             val first=android.net.Uri.parse(HomeworkDownloads.save(context,name,"image/png",byteArrayOf(1,2,3)));created+=first
-            val second=android.net.Uri.parse(HomeworkDownloads.save(context,name,"image/png",byteArrayOf(4,5,6)));created+=second
-            assertNotEquals(first,second)
-            assertArrayEquals(byteArrayOf(1,2,3),context.contentResolver.openInputStream(first)!!.use { it.readBytes() })
+            val second=android.net.Uri.parse(HomeworkDownloads.save(context,name,"image/png",byteArrayOf(4,5,6)))
+            assertEquals(first,second)
             assertArrayEquals(byteArrayOf(4,5,6),context.contentResolver.openInputStream(second)!!.use { it.readBytes() })
-            context.contentResolver.query(first,arrayOf(android.provider.MediaStore.Downloads.RELATIVE_PATH,android.provider.MediaStore.Downloads.DISPLAY_NAME,android.provider.MediaStore.Downloads.IS_PENDING),null,null,null)!!.use { cursor->
+            context.contentResolver.query(second,arrayOf(android.provider.MediaStore.Downloads.RELATIVE_PATH,android.provider.MediaStore.Downloads.DISPLAY_NAME,android.provider.MediaStore.Downloads.IS_PENDING),null,null,null)!!.use { cursor->
                 assertTrue(cursor.moveToFirst());assertEquals("Download/CNote/",cursor.getString(0));assertEquals(name,cursor.getString(1));assertEquals(0,cursor.getInt(2))
             }
         }finally {created.forEach { context.contentResolver.delete(it,null,null) }}

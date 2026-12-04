@@ -50,9 +50,12 @@ class ConflictImageTest {
             js(scenario,"cnote.action('review',{id:'${note.id}'})")
             await(scenario,"document.querySelectorAll('.conflict-change').length===1&&document.getElementById('dialog').open")
             js(scenario,"document.querySelector('.conflict-change button').click();document.getElementById('dialog-actions').lastElementChild.click()")
-            await(scenario,"document.getElementById('dialog-title').textContent==='已应用你的选择'")
+            val en=app.getString(R.string.editor_language_tag)=="en"
+            val appliedTitle=if(en)"Your changes were applied" else "已应用你的选择"
+            val diffChoice=if(en)"Difference 1: Keep local" else "差异 1：保留本地"
+            await(scenario,"document.getElementById('dialog-title').textContent===${JSONObject.quote(appliedTitle)}")
             val resolved=repo.db.get(note.id)!!;assertFalse(resolved.conflict);assertTrue(resolved.dirty);assertEquals("cloud-v2",resolved.etag);assertEquals(cloud,resolved.baseline);assertEquals("<p>更新后的本机草稿</p>",resolved.html)
-            assertEquals("true",js(scenario,"document.getElementById('dialog-body').textContent.includes('差异 1：保留本地')"))
+            assertEquals("true",js(scenario,"document.getElementById('dialog-body').textContent.includes(${JSONObject.quote(diffChoice)})"))
             js(scenario,"document.getElementById('dialog-actions').firstElementChild.click()")
         } }finally { repo.db.remove(note.id);repo.refreshList() }
     }
@@ -69,7 +72,8 @@ class ConflictImageTest {
             assertEquals("true",js(scenario,"document.querySelector('dialog.image-dialog').open"));screenshot(app,"image-preview.png")
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() };await(scenario,"!document.getElementById('dialog').open")
             js(scenario,"document.querySelector('[data-image-action=copy]').click()")
-            await(scenario,"document.getElementById('status').textContent.includes('图片已复制')")
+            val imageCopied=if(app.getString(R.string.editor_language_tag)=="en")"Image copied." else "图片已复制"
+            await(scenario,"document.getElementById('status').textContent.includes(${JSONObject.quote(imageCopied)})")
             scenario.onActivity { activity->
                 val clip=activity.getSystemService(ClipboardManager::class.java).primaryClip!!
                 val uri=clip.getItemAt(0).uri!!;assertEquals("content",uri.scheme);assertEquals("image/png",activity.contentResolver.getType(uri))
