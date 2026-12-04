@@ -143,7 +143,7 @@ open class MainActivity:ComponentActivity() {
         else openFeature(index)
     }.apply { layoutParams=LinearLayout.LayoutParams(-2,-2) }
     private fun openFeature(index: Int) {
-        if (index != 4 && index != 5) return
+        if (index != 4 && index != 5 && index != 6) return
         app.lastWorkspace = index
         startActivity(Intent(this, SharedActivity::class.java).putExtra("workspace", index))
     }

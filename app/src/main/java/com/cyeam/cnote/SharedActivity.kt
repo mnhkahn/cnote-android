@@ -69,6 +69,14 @@ class SharedActivity:ComponentActivity() {
         val pending=vm.pendingInstall;vm.pendingInstall=false
         if(BuildConfig.SIDELOAD_UPDATES&&pending&&packageManager.canRequestPackageInstalls())js("cnote.action('install_update')")
     }
+    private var askedNotificationPermission=false
+    private val requestNotificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) { _-> }
+    private fun maybeRequestNotificationPermission() {
+        if(askedNotificationPermission||android.os.Build.VERSION.SDK_INT<33)return
+        if(androidx.core.content.ContextCompat.checkSelfPermission(this,android.Manifest.permission.POST_NOTIFICATIONS)==android.content.pm.PackageManager.PERMISSION_GRANTED)return
+        askedNotificationPermission=true
+        requestNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
     @Suppress("SetJavaScriptEnabled") override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val dark=resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK==android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -129,7 +137,21 @@ class SharedActivity:ComponentActivity() {
         finish()
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density+.5f).toInt()
-    private fun selectFeature(index:Int){workspace=index;featureSelector.updateValue(index);js("cnoteMobile.featureMode($index)")}
+    private fun selectFeature(index:Int){
+        workspace=index
+        featureSelector.updateValue(index)
+        js("cnoteMobile.featureMode($index)")
+        if(index==6)maybeRequestNotificationPermission()
+    }
+    override fun onNewIntent(intent:Intent){
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val target=intent.getIntExtra("workspace",workspace)
+        if(target in setOf(4,5,6)){
+            app.lastWorkspace=target
+            selectFeature(target)
+        }
+    }
     override fun onSaveInstanceState(outState:Bundle){outState.putInt("workspace",workspace);super.onSaveInstanceState(outState)}
     private fun js(script:String){if(!vm.ready){vm.scripts.addLast(script);return};vm.web?.evaluateJavascript(script,null)}
     private fun receive(e:JSONObject)=js("cnoteMobile.receive($e)")
@@ -140,7 +162,7 @@ class SharedActivity:ComponentActivity() {
                 while(vm.scripts.isNotEmpty())js(vm.scripts.removeFirst())
                 if (!BuildConfig.SIDELOAD_UPDATES) js("document.getElementById('mobile-update')?.remove()")
                 selectFeature(workspace)
-                app.analytics.screen(if(workspace==4)"trello" else "onedrive")
+                app.analytics.screen(when(workspace){4->"trello";5->"onedrive";6->"reminders";else->"shared"})
             }
             "preload","load","selected","saved","save_failed","close_failed","closed"->Unit
             "state"->{vm.selected=e.optString("selected").takeIf { it.isNotEmpty()&&it!="null" };receive(e)}

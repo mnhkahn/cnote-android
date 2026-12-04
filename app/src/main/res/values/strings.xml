@@ -78,6 +78,11 @@
     <string name="checking_updates">Checking for updates…</string>
     <string name="install_update_failed">Could not install the update.</string>
     <string name="homework_workspace">Homework</string>
+    <string name="reminders_workspace">Reminders</string>
+    <string name="reminders_channel_name">Reminders</string>
+    <string name="reminders_channel_description">Due reminder notifications</string>
+    <string name="reminder_due_once">Scheduled reminder is due</string>
+    <string name="reminder_due_recurring">Recurring reminder is due</string>
     <string name="switch_workspace">%1$s, switch workspace</string>
     <string name="workspace_selected">Selected</string>
     <string name="offline_status">Offline · Notes stay on this device</string>

@@ -11,7 +11,7 @@ class CNoteApp:Application() {
     private val preferences by lazy { getSharedPreferences("preferences",MODE_PRIVATE) }
     internal var lastWorkspace: Int
         get() = when (val saved = preferences.getInt("last_workspace", 0)) {
-            4, 5 -> saved
+            4, 5, 6 -> saved
             else -> 0
         }
         set(value) { preferences.edit().putInt("last_workspace", value).apply() }
@@ -22,6 +22,8 @@ class CNoteApp:Application() {
     val shared by lazy { SharedRuntime(this) }
     override fun onCreate() {
         super.onCreate()
+        ReminderNotifications.ensureChannel(this)
+        ReminderScheduler.schedulePeriodicSync(this)
         scope.launch { runCatching { analytics.initialize() } }
     }
 }

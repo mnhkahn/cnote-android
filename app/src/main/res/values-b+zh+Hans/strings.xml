@@ -78,6 +78,11 @@
     <string name="checking_updates">正在检查更新…</string>
     <string name="install_update_failed">无法安装更新</string>
     <string name="homework_workspace">作业</string>
+    <string name="reminders_workspace">提醒</string>
+    <string name="reminders_channel_name">提醒</string>
+    <string name="reminders_channel_description">定时与周期提醒通知</string>
+    <string name="reminder_due_once">定时提醒已到时间</string>
+    <string name="reminder_due_recurring">周期提醒已到时间</string>
     <string name="switch_workspace">%1$s，切换功能</string>
     <string name="workspace_selected">当前选中</string>
     <string name="offline_status">离线模式 · 笔记保存在本机</string>

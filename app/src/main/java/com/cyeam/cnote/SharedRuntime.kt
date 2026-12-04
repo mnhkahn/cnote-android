@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** Process-scoped native session. Android owns platform services; Rust owns notes and cloud state. */
 class SharedRuntime(private val app:CNoteApp) {
@@ -27,6 +29,7 @@ class SharedRuntime(private val app:CNoteApp) {
     val events=EventBus()
     private val syncLock=Mutex()
     private val syncStatuses=Channel<JSONObject>(Channel.CONFLATED)
+    private val reminderWaiters=ConcurrentHashMap<String,CompletableDeferred<JSONObject>>()
     private val vault by lazy { SecureVault(app) }
     private val ready=CompletableDeferred<Unit>()
     private val commands=Channel<String>(Channel.UNLIMITED)
@@ -49,7 +52,24 @@ class SharedRuntime(private val app:CNoteApp) {
                     val batch=JSONArray(NativeCore.poll())
                     for(i in 0 until batch.length()) {
                         val event=batch.getJSONObject(i)
-                        when(event.optString("type")){"analytics"->analytics(event.getJSONObject("data"));"sync_status"->syncStatuses.send(event);else->events.send(event)}
+                        when(event.optString("type")) {
+                            "analytics"->analytics(event.getJSONObject("data"))
+                            "sync_status"->syncStatuses.send(event)
+                            "reminder_triggered"->{
+                                event.optJSONObject("item")?.let { ReminderNotifications.showTriggered(app,it) }
+                                events.send(event)
+                            }
+                            "reminders"->{
+                                val result=event.optJSONObject("result")
+                                result?.optJSONObject("data")?.optJSONArray("items")?.let { items->
+                                    ReminderScheduler.syncAlarms(app,parseReminderItems(items))
+                                }
+                                val reqId=result?.opt("request")?.toString()
+                                val waiter=if(reqId!=null)reminderWaiters.remove(reqId) else null
+                                if(waiter!=null&&result!=null)waiter.complete(result) else events.send(event)
+                            }
+                            else->events.send(event)
+                        }
                     }
                     delay(50)
                 }
@@ -77,5 +97,23 @@ class SharedRuntime(private val app:CNoteApp) {
             while(true){post("{\"type\":\"sync_status\"}");val state=syncStatuses.receive();if(state.optBoolean("authenticated")&&!state.optBoolean("pending"))return@withTimeoutOrNull false;if(!state.optBoolean("authenticated")&&vault.get("onedrive-oauth")==null)return@withTimeoutOrNull false;delay(1000)}
             @Suppress("UNREACHABLE_CODE") true
         }?:true
+    }
+    suspend fun syncReminders():Boolean {
+        ready.await()
+        val syncResult=requestReminders("sync",20_000)
+        if(syncResult?.optJSONObject("data")?.optJSONArray("items")!=null)return true
+        val listResult=requestReminders("list",5_000)
+        return listResult?.optJSONObject("data")?.optJSONArray("items")!=null
+    }
+    private suspend fun requestReminders(op:String,timeoutMs:Long):JSONObject? {
+        val requestId="android-bg-${UUID.randomUUID()}"
+        val waiter=CompletableDeferred<JSONObject>()
+        reminderWaiters[requestId]=waiter
+        return try {
+            post(JSONObject().put("type","reminders").put("request",requestId).put("op",op).toString())
+            withTimeoutOrNull(timeoutMs) { waiter.await() }
+        } finally {
+            reminderWaiters.remove(requestId)
+        }
     }
 }
