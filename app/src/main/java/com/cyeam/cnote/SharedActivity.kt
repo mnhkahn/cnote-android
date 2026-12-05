@@ -161,6 +161,7 @@ class SharedActivity:ComponentActivity() {
                 vm.ready=true
                 while(vm.scripts.isNotEmpty())js(vm.scripts.removeFirst())
                 if (!BuildConfig.SIDELOAD_UPDATES) js("document.getElementById('mobile-update')?.remove()")
+                js(MainActivity.FEATURE_HOST_STYLE_JS)
                 selectFeature(workspace)
                 app.analytics.screen(when(workspace){4->"trello";5->"onedrive";6->"reminders";else->"shared"})
             }

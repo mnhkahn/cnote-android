@@ -126,7 +126,7 @@ internal object ReminderNotifications {
         if (!notifier.areNotificationsEnabled()) return
 
         ensureChannel(context)
-        val openIntent = Intent(context, SharedActivity::class.java).apply {
+        val openIntent = Intent(context, MainActivity::class.java).apply {
             putExtra("workspace", 6)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }

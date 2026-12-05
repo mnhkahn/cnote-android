@@ -71,18 +71,23 @@ class SharedSdkTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario->
             await(scenario,"typeof cnote==='object' && document.readyState==='complete'")
             var original:android.webkit.WebView?=null
-            scenario.onActivity { activity->original=activity.editorForTest();val title=activity.window.decorView.findViewWithTag<TextView>("workspace-switcher");assertEquals("CNote",title.text.toString());title.performClick() }
-            val monitor=instrumentation.addMonitor(SharedActivity::class.java.name,null,false)
+            var mainActivity:MainActivity?=null
+            scenario.onActivity { activity->mainActivity=activity;original=activity.editorForTest();val title=activity.window.decorView.findViewWithTag<TextView>("workspace-switcher");assertEquals("CNote",title.text.toString());title.performClick() }
             clickMenuText(instrumentation.targetContext.getString(R.string.homework_workspace))
-            val feature=instrumentation.waitForMonitorWithTimeout(monitor,10_000) as? SharedActivity?:error("Feature activity did not open")
-            awaitFeature(feature,"typeof cnoteMobile==='object' && cnoteTools.workspace===4")
-            assertEquals("true",featureScript(feature,"getComputedStyle(document.getElementById('mobile-tabs')).display==='none' && getComputedStyle(document.querySelector('header')).display==='none'"))
-            instrumentation.runOnMainSync { val selector=feature.window.decorView.findViewWithTag<WorkspaceSelector>("workspace-switcher");assertEquals(feature.getString(R.string.homework_workspace),selector.text.toString());assertEquals(4,selector.value);selector.performClick() };clickMenuText("OneDrive")
-            awaitFeature(feature,"cnoteTools.workspace===5 && !document.getElementById('drive-tool').hidden")
-            instrumentation.runOnMainSync { val selector=feature.window.decorView.findViewWithTag<WorkspaceSelector>("workspace-switcher");assertEquals("OneDrive",selector.text.toString());assertEquals(5,selector.value);selector.performClick() };clickMenuText("CNote")
+            val until=System.nanoTime()+TimeUnit.SECONDS.toNanos(20)
+            while(System.nanoTime()<until){if(mainActivity!!.sharedWebForTest()!=null&&evaluate(mainActivity!!,mainActivity!!.sharedWebForTest()!!,"typeof cnoteMobile==='object' && cnoteTools.workspace===4")=="true")break;Thread.sleep(100)}
+            val fweb=mainActivity!!.sharedWebForTest()!!
+            assertEquals("true",evaluate(mainActivity!!,fweb,"typeof cnoteMobile==='object' && cnoteTools.workspace===4"))
+            assertEquals("true",evaluate(mainActivity!!,fweb,"getComputedStyle(document.getElementById('mobile-tabs')).display==='none' && getComputedStyle(document.querySelector('header')).display==='none'"))
+            assertEquals("true",evaluate(mainActivity!!,fweb,"!document.querySelector('#trello-tool .trello-header h1') || getComputedStyle(document.querySelector('#trello-tool .trello-header h1')).display==='none'"))
+            scenario.onActivity { activity->val selector=activity.window.decorView.findViewWithTag<WorkspaceSelector>("workspace-switcher");assertEquals(activity.getString(R.string.homework_workspace),selector.text.toString());assertEquals(4,selector.value);selector.performClick() }
+            clickMenuText("OneDrive")
+            while(System.nanoTime()<until){if(evaluate(mainActivity!!,fweb,"cnoteTools.workspace===5 && !document.getElementById('drive-tool').hidden")=="true")break;Thread.sleep(100)}
+            assertEquals("true",evaluate(mainActivity!!,fweb,"cnoteTools.workspace===5 && !document.getElementById('drive-tool').hidden"))
+            scenario.onActivity { activity->val selector=activity.window.decorView.findViewWithTag<WorkspaceSelector>("workspace-switcher");assertEquals("OneDrive",selector.text.toString());assertEquals(5,selector.value);selector.performClick() }
+            clickMenuText("CNote")
             instrumentation.waitForIdleSync()
             scenario.onActivity { assertSame(original,it.editorForTest());assertTrue(it.window.decorView.findViewWithTag<TextView>("workspace-switcher").isShown) }
-            instrumentation.removeMonitor(monitor)
         }
     }
     @Test fun homeworkAttachmentsOverwriteSameNameInPublicDownloads() {
