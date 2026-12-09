@@ -14,7 +14,12 @@ def verify(folder,lock,local=False):
     if not local and not set(lock['abis']).issubset(metadata['abis']): raise ValueError('Missing release ABIs')
     with zipfile.ZipFile(folder/'cnote-sdk.aar') as archive:
         names=set(archive.namelist())
-        if not {'classes.jar','assets/cnote/index.html','assets/cnote/pages.json','assets/cnote/features.html'}.issubset(names): raise ValueError('Incomplete SDK archive')
+        required={
+            'classes.jar','assets/cnote/index.html','assets/cnote/pages.json','assets/cnote/features.html',
+            'assets/cnote/editor/editor.js','assets/cnote/editor/style.css','assets/cnote/editor/icons.css',
+            'assets/cnote/editor/table-text.js','assets/cnote/editor/themes.js','assets/cnote/editor/bootstrap-icons.ttf',
+        }
+        if not required.issubset(names): raise ValueError('Incomplete SDK archive')
         for abi in metadata['abis']:
             if f'jni/{abi}/libcnote_core.so' not in names: raise ValueError(f'Missing native library: {abi}')
         pages=json.loads(archive.read('assets/cnote/pages.json'))

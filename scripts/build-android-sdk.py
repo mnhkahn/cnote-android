@@ -29,6 +29,21 @@ def main():
     assets=ROOT/'sdk-packaging/sdk/build/generated/assets/cnote'
     if assets.exists(): shutil.rmtree(assets)
     shutil.copytree(source/'pages',assets)
+    editor_assets=assets/'editor'
+    editor_assets.mkdir(parents=True,exist_ok=True)
+    for src,name in [
+        (source/'editor/editor.js','editor.js'),
+        (source/'editor/style.css','style.css'),
+        (source/'editor/icons.css','icons.css'),
+        (source/'tools/table-text.js','table-text.js'),
+        (source/'assets/bootstrap-icons.ttf','bootstrap-icons.ttf'),
+        (source/'assets/Bootstrap-Icons-LICENSE.txt','Bootstrap-Icons-LICENSE.txt'),
+    ]:
+        shutil.copy2(src,editor_assets/name)
+    workspace_js=(source/'editor/workspace.js').read_text(encoding='utf-8')
+    themes_json=(source/'editor/themes.json').read_text(encoding='utf-8')
+    theme_script=workspace_js.split('// Capture before tool editors')[0].replace('/* THEME_CATALOG */ []',themes_json)
+    (editor_assets/'themes.js').write_text(theme_script,encoding='utf-8')
     # Never include stale libraries from a previous build with different ABIs.
     if jni.exists(): shutil.rmtree(jni)
     env=os.environ.copy();env['ANDROID_HOME']=str(sdk);env['CNOTE_APP_VERSION']=metadata['version']
@@ -51,7 +66,8 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True);aar=args.out/'cnote-sdk.aar';shutil.copy2(ROOT/'sdk-packaging/sdk/build/outputs/aar/sdk-release.aar',aar)
     with zipfile.ZipFile(aar) as z:
         for abi in abis: assert f'jni/{abi}/libcnote_core.so' in z.namelist()
-        assert 'classes.jar' in z.namelist() and 'assets/cnote/index.html' in z.namelist()
+        required={'classes.jar','assets/cnote/index.html','assets/cnote/editor/editor.js','assets/cnote/editor/style.css','assets/cnote/editor/icons.css','assets/cnote/editor/table-text.js','assets/cnote/editor/themes.js','assets/cnote/editor/bootstrap-icons.ttf'}
+        assert required.issubset(set(z.namelist()))
     sha=hashlib.sha256(aar.read_bytes()).hexdigest();commit=metadata['commit']
     dirty=metadata['dirty'] or bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip())
     metadata=dict(protocol=1,version=metadata['version'],commit=commit,dirty=dirty,sourceSha256=metadata['sourceSha256'],packagingSha256=source_sha,packagingCommit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),abis=abis,sha256=sha,features=['notes','trello','onedrive'])

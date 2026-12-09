@@ -76,8 +76,8 @@ class EditorTest {
             assertEquals("true",js(scenario,"(()=>{const t=performance.now();cnote.action('open',{id:'${a.id}'});window.cachedSwitchMs=performance.now()-t;return retained===document.getElementById('editor')})()"))
             Log.i("CNotePerf","cached_note_switch_ms="+js(scenario,"cachedSwitchMs"))
             assertEquals("离线自动保存 ✓",string(js(scenario,"document.getElementById('editor').textContent")))
-            val clean=string(js(scenario,"cnote.sanitize('<script>evil()</script><img src=x onerror=evil()><a href=javascript:evil()>x</a><input type=checkbox checked><table><tr><td>A</td></tr></table>')"))
-            assertFalse(clean.contains("onerror"));assertFalse(clean.contains("javascript:"));assertFalse(clean.contains("<script"));assertTrue(clean.contains("checked"));assertTrue(clean.contains("<td>A</td>"))
+            val clean=string(js(scenario,"cnote.sanitize('<script>evil()</script><img src=x onerror=evil()><a href=javascript:evil()>x</a><mark>重点</mark><input type=checkbox checked><table><tr><td>A</td></tr></table>')"))
+            assertFalse(clean.contains("onerror"));assertFalse(clean.contains("javascript:"));assertFalse(clean.contains("<script"));assertTrue(clean.contains("<mark>重点</mark>"));assertTrue(clean.contains("checked"));assertTrue(clean.contains("<td>A</td>"))
             // Retain edits in A while switching away before its 200 ms disk snapshot.
             assertEquals("true",js(scenario,"(()=>{const e=document.getElementById('editor');e.innerHTML='<p>快速切换后的草稿</p>';e.dispatchEvent(new Event('input',{bubbles:true}));cnote.action('open',{id:'${b.id}'});cnote.action('open',{id:'${a.id}'});return e===document.getElementById('editor')&&e.textContent==='快速切换后的草稿'})()"))
             val savedLocally=JSONObject.quote(app.getString(R.string.saved_locally))

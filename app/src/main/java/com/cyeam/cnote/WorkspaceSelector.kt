@@ -35,7 +35,7 @@ class WorkspaceSelector(context:Context,value:Int,size:Float=28f,private val cho
     private val surface=Color.parseColor(if(dark)"#191E29" else "#FFFFFF")
     private val selectedFill=Color.parseColor(if(dark)"#253550" else "#EDF3FF")
     private val border=Color.parseColor(if(dark)"#343F51" else "#E6EBF2")
-    private val iconFont by lazy { Typeface.createFromAsset(context.assets,"editor/bootstrap-icons.ttf") }
+    private val iconFont by lazy { Typeface.createFromAsset(context.assets,"cnote/editor/bootstrap-icons.ttf") }
     private val arrow=Chevron(muted)
     private var popup:PopupWindow?=null
     var value:Int=value

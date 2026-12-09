@@ -1,7 +1,23 @@
 const {test,before,after}=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright'),{compareNote}=require('../editor/compare.cjs');
 let server,url;
-before(async()=>{server=http.createServer((req,res)=>{const name=path.basename(new URL(req.url,'http://localhost').pathname)||'index.html';const file=path.join(__dirname,'../../app/src/main/assets/editor',name);if(!fs.existsSync(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf'})[path.extname(file)]||'text/plain');res.end(fs.readFileSync(file));});await new Promise(r=>server.listen(0,'127.0.0.1',r));url=`http://127.0.0.1:${server.address().port}/index.html`;});
+function readSharedEditorAsset(name){
+ const generated=path.join(__dirname,'../../sdk-packaging/sdk/build/generated/assets/cnote/editor',name);
+ if(fs.existsSync(generated))return fs.readFileSync(generated);
+ const sourceRoot=path.join(__dirname,'../../.shared-source');
+ if(name==='themes.js'){
+  const ws=fs.readFileSync(path.join(sourceRoot,'editor/workspace.js'),'utf8');
+  const themes=fs.readFileSync(path.join(sourceRoot,'editor/themes.json'),'utf8');
+  return Buffer.from(ws.split('// Capture before tool editors')[0].replace('/* THEME_CATALOG */ []',themes),'utf8');
+ }
+ const map={
+  'editor.js':'editor/editor.js','style.css':'editor/style.css','icons.css':'editor/icons.css',
+  'table-text.js':'tools/table-text.js','bootstrap-icons.ttf':'assets/bootstrap-icons.ttf'
+ };
+ if(map[name]&&fs.existsSync(path.join(sourceRoot,map[name])))return fs.readFileSync(path.join(sourceRoot,map[name]));
+ return null;
+}
+before(async()=>{server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;const name=path.basename(pathname)||'index.html';let content=null;if(pathname.startsWith('/assets/cnote/editor/')){content=readSharedEditorAsset(name);}else{const file=path.join(__dirname,'../../app/src/main/assets/editor',name);if(fs.existsSync(file))content=fs.readFileSync(file);}if(!content){res.writeHead(404).end();return;}res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.ttf':'font/ttf'})[path.extname(name)]||'text/plain');res.end(content);});await new Promise(r=>server.listen(0,'127.0.0.1',r));url=`http://127.0.0.1:${server.address().port}/assets/editor/index.html`;});
 after(()=>new Promise(r=>server.close(r)));
 test('English editor localizes controls and status without changing note content',async()=>{
  const browser=await chromium.launch({headless:true});
@@ -12,6 +28,9 @@ test('English editor localizes controls and status without changing note content
   assert.equal(await page.locator('html').getAttribute('lang'),'en');
   assert(await page.getByRole('heading',{name:'Jot it down'}).isVisible());
   assert.equal(await page.getByRole('button',{name:'Bold',exact:true}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Highlight',exact:true}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Callout',exact:true}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Find in note',exact:true}).count(),1);
   await page.evaluate(()=>{
    cnote.receive({type:'load',id:'localized',title:'保存',html:'<p>保存</p>'});
    cnote.receive({type:'state',status:'离线模式 · 笔记保存在本机'});
@@ -95,6 +114,21 @@ for(const [name,type]of [['Chromium',chromium],['WebKit',webkit]])test(name+' mo
   await receive({type:'saved',id:'title',seq:change.seq-1,title:'过期标题'});
   await page.evaluate(()=>document.getElementById('export').click());await page.waitForFunction(()=>messages.some(m=>m.type==='export'&&m.id==='title'));
   assert.equal(await page.evaluate(()=>messages.filter(m=>m.type==='export'&&m.id==='title').at(-1).title),'正文新标题');
+ });
+ await t.test('shared highlight and callout tools work and survive sanitization',async()=>{
+  await receive({type:'load',id:'highlight',title:'高亮',html:'<p>重点内容</p>'});
+  await page.evaluate(()=>{
+   const ed=document.getElementById('editor');
+   const p=ed.querySelector('p');
+   const r=document.createRange();
+   r.setStart(p.firstChild,0);r.setEnd(p.firstChild,2);
+   const s=getSelection();s.removeAllRanges();s.addRange(r);
+  });
+  await page.locator('#toolbar button[aria-label="高亮"]').tap();
+  assert.equal(await page.locator('#editor mark').textContent(),'重点');
+  const sanitized=await page.evaluate(()=>cnote.sanitize('<p><mark>保留高亮</mark></p><div class="note-callout"><p>提示</p></div>'));
+  assert(sanitized.includes('<mark>保留高亮</mark>'));
+  assert(sanitized.includes('note-callout'));
  });
  assert.deepEqual(errors,[]);
  }finally{await browser.close();}

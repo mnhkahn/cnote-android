@@ -87,7 +87,7 @@ open class MainActivity:ComponentActivity() {
     private val muted get()=Color.parseColor(if(dark)"#A4AFC0" else "#68788E")
     private val blue get()=Color.parseColor(if(dark)"#8DB7FF" else "#2870E8")
     private val dates=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT)
-    private val font by lazy { Typeface.createFromAsset(assets,"editor/bootstrap-icons.ttf") }
+    private val font by lazy { Typeface.createFromAsset(assets,"cnote/editor/bootstrap-icons.ttf") }
     private val installPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val pending=vm.pendingInstall;vm.pendingInstall=false
         if(BuildConfig.SIDELOAD_UPDATES&&pending&&packageManager.canRequestPackageInstalls())action("install_update")
@@ -571,7 +571,7 @@ open class MainActivity:ComponentActivity() {
         when(event.getString("type")) {
             "web_ready"->{while(queued.isNotEmpty())js(queued.removeFirst());syncEditorTheme()}
             "load"->{receive(event);if(!event.isNull("id"))showEditor()}
-            "state","save_failed","error","invalidate","dialog","image_clipboard_result"->receive(event)
+            "state","cache_reset","link_metadata_result","save_failed","error","invalidate","dialog","image_clipboard_result"->receive(event)
             "saved"->{receive(event);if(!editorVisible)vm.command("list")}
             "list","sidebar"->showList()
             "close"->finish()

@@ -56,6 +56,7 @@ class SharedSdkTest {
             script(scenario,"cnote.action('new')")
             script(scenario,"document.querySelector('#dialog input').value=${JSONObject.quote(marker)};document.querySelector('#dialog-actions button.primary').click()")
             await(scenario,"document.getElementById('document').hidden===false && document.getElementById('editor')?.isContentEditable===true")
+            assertEquals("true",script(scenario,"!!document.querySelector('#toolbar button .bi-brush')"))
             script(scenario,"(()=>{const original=cnote.receive;cnote.receive=e=>{if(e.type==='saved')window.nativeSavedId=e.id;if(e.type==='load')window.lastNativeLoad=e;original(e)}})()")
             script(scenario,"(()=>{const e=document.getElementById('editor');e.innerHTML='<h2>SDK 共享笔记</h2><p>$marker</p>';e.dispatchEvent(new Event('input',{bubbles:true}));cnote.flushAll()})()")
             await(scenario,"!!window.nativeSavedId")

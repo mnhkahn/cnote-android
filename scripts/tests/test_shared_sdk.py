@@ -6,7 +6,13 @@ class SharedSdkTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder=Path(directory);page=b'<p>shared</p>'
             with zipfile.ZipFile(folder/'cnote-sdk.aar','w') as archive:
-                for name,value in {'classes.jar':b'jar','assets/cnote/index.html':page,'assets/cnote/features.html':page,'assets/cnote/pages.json':json.dumps(dict(protocol=1,sha256=hashlib.sha256(page).hexdigest(),featuresSha256=hashlib.sha256(page).hexdigest())).encode(),'jni/x86_64/libcnote_core.so':b'ELF'}.items():archive.writestr(name,value)
+                for name,value in {
+                    'classes.jar':b'jar','assets/cnote/index.html':page,'assets/cnote/features.html':page,
+                    'assets/cnote/pages.json':json.dumps(dict(protocol=1,sha256=hashlib.sha256(page).hexdigest(),featuresSha256=hashlib.sha256(page).hexdigest())).encode(),
+                    'assets/cnote/editor/editor.js':b'//','assets/cnote/editor/style.css':b'','assets/cnote/editor/icons.css':b'',
+                    'assets/cnote/editor/table-text.js':b'//','assets/cnote/editor/themes.js':b'//','assets/cnote/editor/bootstrap-icons.ttf':b'ttf',
+                    'jni/x86_64/libcnote_core.so':b'ELF',
+                }.items():archive.writestr(name,value)
             digest=hashlib.sha256((folder/'cnote-sdk.aar').read_bytes()).hexdigest()
             (folder/'cnote-sdk.aar.sha256').write_text(digest+'  cnote-sdk.aar\n')
             metadata=dict(protocol=1,version='0.1.0',dirty=False,sha256=digest,abis=['x86_64'],features=['notes','trello','onedrive'])

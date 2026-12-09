@@ -40,7 +40,7 @@ class CoreNotebookViewModel(app:Application):AndroidViewModel(app),NotebookSessi
                 account=current;generation=event.optLong("cache_generation")
                 val notes=event.getJSONArray("notes");val summaries=(0 until notes.length()).map { i->val n=notes.getJSONObject(i);Summary(n.getString("id"),n.getString("title"),n.getLong("modified"),n.getBoolean("dirty"),n.getBoolean("conflict"),false) }
                 mutable.update { it.copy(notes=summaries,session=Session(account,event.optString("account"),event.optBoolean("authenticated")),status=event.optString("status")) }
-                effects.send(JSONObject().put("type","state").put("status",event.optString("status")))
+                effects.send(JSONObject().put("type","state").put("status",event.optString("status")).put("cache_generation",event.optLong("cache_generation")).put("cache_account",current))
             }
             "load"->{
                 if(event.optLong("intent",navigationIntent)<navigationIntent)return
@@ -63,7 +63,7 @@ class CoreNotebookViewModel(app:Application):AndroidViewModel(app),NotebookSessi
             "closed"->effects.send(JSONObject().put("type","close"))
             "close_failed"->effects.send(JSONObject().put("type","error").put("message",event.optString("message")))
             "error","save_failed"->{mutable.update { it.copy(status=event.optString("message")) };effects.send(event)}
-            "invalidate"->effects.send(event)
+            "invalidate","cache_reset","link_metadata_result"->effects.send(event)
         }
     }
     private suspend fun dispatch(message:JSONObject) {
