@@ -52,6 +52,8 @@ for(const [name,type]of [['Chromium',chromium],['WebKit',webkit]])test(name+' mo
   const local='<h1>共同</h1><p><b>本地</b></p><p>中间</p><p>本地尾部</p>',cloud='<h1>共同</h1><p><i>云端</i></p><p>中间</p><p>云端尾部</p>';
   await receive({type:'load',id:'conflict',title:'冲突',html:local});await receive({type:'dialog',kind:'conflict_view',data:{id:'conflict',title:'冲突',local,cloud,revision:3,etag:'v2'}});
   await page.waitForFunction(()=>document.querySelectorAll('.conflict-change').length===2);assert(await page.getByRole('button',{name:'保存合并结果',exact:true}).isDisabled());
+  assert(await page.locator('.conflict-hint').isVisible());assert.equal(await page.locator('.conflict-hint').textContent(),'点击差异旁的标记，选择保留本地或云端内容');
+  assert.deepEqual(await page.locator('.conflict-change').first().locator('.conflict-version-label').allTextContents(),['本地','云端']);
   const portrait=await page.locator('.conflict-change').first().evaluate(section=>{
    const bounds=selector=>section.querySelector(selector).getBoundingClientRect();
    const local=bounds('.conflict-version.mine'),result=bounds('.conflict-version.result'),cloud=bounds('.conflict-version.cloud'),arrow=bounds('.conflict-arrow.mine');

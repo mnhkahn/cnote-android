@@ -31,6 +31,8 @@
   if (!first || first.dataset.mobileEnhanced) return;
   first.dataset.mobileEnhanced = '1';
   dialog.classList.add('conflict-merge-dialog');
+  const hint = dialogBody.querySelector('.conflict-hint');
+  if (hint) hint.textContent = t('点击差异旁的标记，选择保留本地或云端内容');
 
   const rowTokens = row => {
    const codeEl = row.querySelector('.conflict-code-text');
@@ -101,6 +103,11 @@
      button.append(sym, lbl, inline);
     }
     if (pane && button) {
+     if (!pane.querySelector('.conflict-version-label')) {
+      const label = textEl('span', t(side === 'mine' ? '本地' : '云端'));
+      label.className = 'conflict-version-label';
+      pane.prepend(label);
+     }
      pane.onclick = () => button.click();
     }
    }

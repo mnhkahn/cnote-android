@@ -62,6 +62,7 @@ pre.conflict-content{padding:0}
 .conflict-merge-dialog #dialog-body>p:not(.conflict-hint){padding:8px 14px}
 /* The phone uses one continuous unified diff, with choices in its gutter. */
 .conflict-inline-symbol{display:none}
+.conflict-version-label{display:none}
 .conflict-content mark{background:color-mix(in srgb,#dc555c 22%,transparent);color:inherit;border-radius:2px}
 .cloud .conflict-content mark{background:color-mix(in srgb,#49b661 28%,transparent)}
 @media(max-width:700px){
@@ -70,7 +71,7 @@ pre.conflict-content{padding:0}
  .conflict-toolbar{gap:4px;flex-wrap:wrap;padding:2px 8px;background:var(--bg)}
  .conflict-toolbar p{font-size:11px}
  .conflict-toolbar button{min-height:44px}
- .conflict-hint{display:none}
+ .conflict-hint{display:block;padding:7px 12px;font-size:12px;line-height:1.5}
  .conflict-columns{grid-template-columns:40px minmax(0,1fr);min-width:0}
  .conflict-change,.conflict-context{min-width:0}
  .conflict-headings,.conflict-change>h3{display:none}
@@ -80,6 +81,10 @@ pre.conflict-content{padding:0}
  .conflict-change .conflict-version.mine{grid-column:2;grid-row:1}
  .conflict-change .conflict-version.cloud{grid-column:2;grid-row:2}
  .conflict-change .conflict-version.result{display:none}
+ .conflict-version-label{display:block;position:absolute;z-index:1;top:5px;right:10px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--bg) 85%,transparent);font:500 11px/20px system-ui,sans-serif;color:var(--muted);pointer-events:none}
+ .conflict-change .conflict-version.mine .conflict-version-label{color:color-mix(in srgb,#b62d38 85%,var(--ink))}
+ .conflict-change .conflict-version.cloud .conflict-version-label{color:color-mix(in srgb,#27813d 85%,var(--ink))}
+ .conflict-change:has(.conflict-arrow.mine[aria-pressed=true]) .conflict-version.mine,.conflict-change:has(.conflict-arrow.cloud[aria-pressed=true]) .conflict-version.cloud{box-shadow:inset 0 0 0 2px var(--accent)}
  .conflict-version.selected{box-shadow:none}
  .conflict-change .conflict-gutter{border:0;display:flex}
  .conflict-change .conflict-gutter.mine{grid-column:1;grid-row:1;background:color-mix(in srgb,#d75b60 12%,var(--bg))}
@@ -93,7 +98,7 @@ pre.conflict-content{padding:0}
  .conflict-content{font-size:15px;line-height:28px}
  .conflict-line-numbers{width:28px;padding-right:6px;border:0;background:transparent;font-size:13px}
  .conflict-code-row{grid-template-columns:28px minmax(0,1fr);min-height:28px}
- .conflict-change .conflict-content{padding-block:7px}
+ .conflict-change .conflict-content{padding:28px 10px 7px}
  .conflict-code-text{padding:0 12px 0 4px}
  .conflict-tag{color:inherit;opacity:.7}
  .conflict-tail{display:none}
