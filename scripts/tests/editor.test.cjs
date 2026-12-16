@@ -74,6 +74,24 @@ for(const [name,type]of [['Chromium',chromium],['WebKit',webkit]])test(name+' mo
   const m=await page.evaluate(()=>messages.filter(m=>m.type==='resolve').at(-1));assert.equal(m.html,expected);assert.equal(m.revision,3);assert.equal(m.etag,'v2');assert((await page.locator('#dialog-body').textContent()).includes('差异 1：使用云端；差异 2：保留本地'));
   await page.getByRole('button',{name:'完成',exact:true}).tap();
  });
+ await t.test('re-review after a stale rejection diffs the current local content, not the cached copy',async()=>{
+  const local='<p>甲</p><p>共同</p>',cloud='<p>乙</p><p>共同</p>';
+  await receive({type:'load',id:'stale',title:'过期',html:local});
+  await receive({type:'dialog',kind:'conflict_view',data:{id:'stale',title:'过期',local,cloud,revision:5,etag:'v5'}});
+  await page.waitForFunction(()=>document.querySelectorAll('.conflict-change').length===1);
+  await page.locator('.conflict-arrow.cloud').tap();assert.equal(await page.locator('.conflict-preview').innerHTML(),cloud);
+  await page.evaluate(()=>{
+   document.getElementById('dialog-actions').lastElementChild.click();
+   cnote.receive({type:'dialog',kind:'conflict_result',data:{id:'stale',ok:false,message:'本地笔记已更新，请重新打开冲突对比'}});
+  });
+  assert((await page.locator('#dialog-body').textContent()).includes('本地笔记已更新'));
+  await page.locator('#dialog-actions').getByRole('button',{name:'稍后处理',exact:true}).tap();
+  await page.waitForFunction(()=>!document.getElementById('dialog').open);
+  await receive({type:'dialog',kind:'conflict_view',data:{id:'stale',title:'过期',local:cloud,cloud,revision:6,etag:'v6'}});
+  await page.waitForFunction(()=>document.getElementById('dialog').open&&document.getElementById('dialog-body').textContent.includes('内容一致'));
+  assert.equal(await page.locator('.conflict-change').count(),0);
+  await page.getByRole('button',{name:'稍后处理',exact:true}).tap();
+ });
  await t.test('unified rows highlight changed text and can be selected directly without changing HTML',async()=>{
   const local='<p>height: 400</p><p>共同内容</p>',cloud='<p>height: 500</p><p>共同内容</p>';
   await receive({type:'dialog',kind:'conflict_view',data:{id:'inline',title:'行内差异',local,cloud,revision:4,etag:'v3'}});

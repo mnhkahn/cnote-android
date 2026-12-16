@@ -339,6 +339,11 @@
     showMissingConflict(e.data);
     return;
    }
+   if (e.type === 'dialog' && e.kind === 'conflict_view' && e.data && e.data.local !== undefined && !bridge.dirtyNotes.has(e.data.id)) {
+    // The host database can change out-of-band (sync, stale-resolve rejections); refresh the
+    // cached note so the diff runs against the current local content instead of a stale copy.
+    base.receive({type: 'load', id: e.data.id, title: e.data.title || '', html: e.data.local});
+   }
 
    if (e.type === 'dialog' && e.kind !== 'conflict_view') {
     dialog.classList.remove('conflict-merge-dialog');
