@@ -32,7 +32,7 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
     @Volatile var intent=0L
     private fun emit(type:String,body:JSONObject=JSONObject()) { events.trySend(body.put("type",type)) }
     fun status(message:String,busy:Boolean=false) { mutable.update { it.copy(status=message,busy=busy) };emit("state",JSONObject().put("status",message)) }
-    fun error(t:Throwable) { if(t !is CancellationException)status(t.message?:"操作失败，请重试") }
+    fun error(t:Throwable) { if(t !is CancellationException)status(t.message?:context.getString(R.string.operation_failed_retry)) }
     suspend fun start() {
         try {
             val id=db.setting("account").orEmpty();val name=db.setting("account_name").orEmpty()
@@ -44,7 +44,7 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
                     val account=graph.account(epoch)
                     if(account.id!=state.value.session.id) { loggingIn=true;pendingSession=epoch to account;emit("commit_login") }
                     else { synchronized(accountLock) { graph.check(epoch);setSession(account) };sync(true) }
-                } catch(t:Exception) { if(graph.valid(epoch))status("离线可用 · 联网后自动重试 OneDrive") }
+                } catch(t:Exception) { if(graph.valid(epoch))status(context.getString(R.string.offline_retry_onedrive)) }
             }
         } catch(t:Exception) { boot.complete(Unit);error(t) }
     }
@@ -59,19 +59,19 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
     fun create(title:String) {
         val n=db.create(title,state.value.session.id);analytics.noteCreated();refreshList();navigation(n.id,intent+1);load(n);scheduleSync()
     }
-    private fun owned(n:Note) { require(n.account.isEmpty()||n.account==state.value.session.id) { "账号已切换" };require(!n.deleted) { "笔记已删除" } }
+    private fun owned(n:Note) { require(n.account.isEmpty()||n.account==state.value.session.id) { context.getString(R.string.account_switched) };require(!n.deleted) { context.getString(R.string.note_deleted) } }
     private fun load(n:Note) { if(n.loaded)emit("load",JSONObject().put("id",n.id).put("title",db.displayTitle(n.id)).put("html",n.html).put("intent",intent)) }
     fun open(id:String,cached:Boolean) {
-        if(cached) { require(db.validCached(id,state.value.session.id)) { "笔记已删除或账号已切换" };if(db.get(id)?.conflict==true)offerConflict(id) else scope.launch { downloadSelected(id,false) };return }
-        val n=db.get(id)?:error("笔记不存在");owned(n)
+        if(cached) { require(db.validCached(id,state.value.session.id)) { context.getString(R.string.note_deleted_or_account_switched) };if(db.get(id)?.conflict==true)offerConflict(id) else scope.launch { downloadSelected(id,false) };return }
+        val n=db.get(id)?:error(context.getString(R.string.note_not_found));owned(n)
         if(!cached&&n.loaded)load(n)
-        else if(!n.loaded)status("正在下载笔记，已下载的笔记可离线使用")
+        else if(!n.loaded)status(context.getString(R.string.downloading_note_offline))
         if(n.conflict)offerConflict(id) else if(n.remoteId!=null)scope.launch { downloadSelected(n.id,false) }
     }
     fun save(id:String,html:String,seq:Long) {
         try {
             db.saveHtml(id,state.value.session.id,html)
-            refreshList();emit("saved",JSONObject().put("id",id).put("seq",seq).put("title",db.displayTitle(id)));status("已保存到本机");scheduleSync()
+            refreshList();emit("saved",JSONObject().put("id",id).put("seq",seq).put("title",db.displayTitle(id)));status(context.getString(R.string.saved_locally));scheduleSync()
         } catch(t:Exception) { emit("save_failed",JSONObject().put("id",id).put("seq",seq).put("message",t.message.orEmpty())) }
     }
     fun delete(id:String) {
@@ -96,7 +96,7 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
             if(resolved!=null) { if(state.value.selected==id)load(resolved) else emit("invalidate",JSONObject().put("id",id)) }
             else { navigation(null,intent);emit("load",JSONObject().put("id",JSONObject.NULL));emit("list") }
             val pending=resolved?.dirty==true
-            status(if(pending)"已保存你的选择到本机 · 等待同步 OneDrive" else "已应用你的选择")
+            status(if(pending)context.getString(R.string.choice_saved_pending_sync) else context.getString(R.string.choice_applied))
             emit("dialog",JSONObject().put("kind","conflict_result").put("data",JSONObject().put("id",id).put("ok",true).put("choice",choice).put("html",resolved?.html.orEmpty()).put("pending_sync",pending).put("removed",resolved==null)))
             scheduleSync()
         }catch(t:Exception) {
@@ -108,7 +108,7 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
         loggingIn=true
         val epoch=synchronized(accountLock) { graph.generation.incrementAndGet() }
         loginJob=scope.launch {
-            status("正在连接 Microsoft…",true)
+            status(context.getString(R.string.connecting_microsoft),true)
             try {
                 val account=graph.login(epoch) { code,url->emit("login_code",JSONObject().put("code",code).put("url",url)) }
                 graph.check(epoch);pendingSession=epoch to account;emit("commit_login")
@@ -120,10 +120,10 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
         synchronized(accountLock) { graph.check(pending.first);setSession(pending.second);pendingSession=null;loggingIn=false;editing.clear() }
         emit("load",JSONObject().put("id",JSONObject.NULL));emit("list");emit("login_done");analytics.login(true);scope.launch { sync(true) }
     }
-    fun cancelLogin() { synchronized(accountLock) { pendingSession=null;loggingIn=false;graph.logout();mutable.update { it.copy(session=it.session.copy(authenticated=false)) } };loginJob?.cancel();status("登录已取消 · 笔记保存在本机，请重新登录以同步") }
+    fun cancelLogin() { synchronized(accountLock) { pendingSession=null;loggingIn=false;graph.logout();mutable.update { it.copy(session=it.session.copy(authenticated=false)) } };loginJob?.cancel();status(context.getString(R.string.login_cancelled_status)) }
     fun logout() {
         synchronized(accountLock) { pendingSession=null;loggingIn=false;graph.logout();setSession(Session());editing.clear() }
-        loginJob?.cancel();emit("load",JSONObject().put("id",JSONObject.NULL));emit("list");emit("login_done");status("已退出登录 · 本机笔记保留")
+        loginJob?.cancel();emit("load",JSONObject().put("id",JSONObject.NULL));emit("list");emit("login_done");status(context.getString(R.string.signed_out_status))
     }
     fun scheduleSync() {
         // This repository is a debug-only regression reference; background jobs belong to SharedRuntime.
@@ -136,7 +136,7 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
     suspend fun sync(refresh:Boolean):Boolean=syncLock.withLock {
         boot.await();val epoch=graph.generation.get();val session=state.value.session
         if(loggingIn||session.id.isEmpty()||!graph.hasStoredSession())return@withLock false
-        val started=System.currentTimeMillis();status("正在同步 OneDrive…",true)
+        val started=System.currentTimeMillis();status(context.getString(R.string.syncing_onedrive),true)
         try {
             if(!session.authenticated) {
                 val restored=graph.account(epoch)
@@ -184,11 +184,11 @@ class Repository(private val context:Context,private val scope:CoroutineScope,pr
             }
             state.value.selected?.let { if(db.get(it)?.conflict==true)offerConflict(it) }
             val blocked=state.value.notes.count { it.conflict }
-            status(if(blocked>0)"$blocked 篇笔记有冲突 · 点击同步状态处理" else "已同步 OneDrive")
+            status(if(blocked>0)context.resources.getQuantityString(R.plurals.conflict_count,blocked,blocked) else context.getString(R.string.synced_onedrive))
             analytics.sync(if(refresh)"refresh" else "upload","success",System.currentTimeMillis()-started)
             false
         } catch(t:Exception) {
-            if(graph.valid(epoch)) { refreshList();status("已保存到本机 · ${t.message?:"OneDrive 暂不可用"}");analytics.sync("sync","failure",System.currentTimeMillis()-started) }
+            if(graph.valid(epoch)) { refreshList();status(context.getString(R.string.saved_locally_with_reason,t.message?:context.getString(R.string.onedrive_unavailable)));analytics.sync("sync","failure",System.currentTimeMillis()-started) }
             t !is CancellationException
         }
     }

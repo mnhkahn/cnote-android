@@ -14,9 +14,9 @@ import java.nio.file.StandardCopyOption
 /** Saves into the public Downloads collection; no per-file document picker. */
 object HomeworkDownloads {
     @Synchronized fun save(context:Context,name:String,mime:String,bytes:ByteArray):String {
-        require(name.isNotBlank()&&name!="."&&name!=".."&&name.none { it.isISOControl()||it in "/\\:" }) { "下载文件名无效" }
-        require(mime.startsWith("image/")||mime.startsWith("audio/")) { "此附件不是图片或音频" }
-        require(bytes.isNotEmpty()&&bytes.size<=25*1024*1024) { "附件为空或超过 25 MB" }
+        require(name.isNotBlank()&&name!="."&&name!=".."&&name.none { it.isISOControl()||it in "/\\:" }) { context.getString(R.string.download_filename_invalid) }
+        require(mime.startsWith("image/")||mime.startsWith("audio/")) { context.getString(R.string.download_attachment_type_invalid) }
+        require(bytes.isNotEmpty()&&bytes.size<=25*1024*1024) { context.getString(R.string.download_attachment_size_invalid) }
         if(Build.VERSION.SDK_INT>=29){
             val resolver=context.contentResolver
             val relativePath=Environment.DIRECTORY_DOWNLOADS+"/CNote/"
@@ -30,28 +30,28 @@ object HomeworkDownloads {
                 put(MediaStore.Downloads.RELATIVE_PATH,relativePath)
                 put(MediaStore.Downloads.IS_PENDING,1)
             }
-            val uri=existing?:resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw IOException("无法创建下载文件")
+            val uri=existing?:resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw IOException(context.getString(R.string.download_create_failed))
             // Retain the previous bytes until replacement succeeds, so a failed
             // write can restore the existing public download.
             val backup=if(existing!=null)File.createTempFile("homework-backup-",".tmp",context.cacheDir).also { file->
                 try {
-                    (resolver.openInputStream(existing)?:throw IOException("无法读取已有下载文件")).use { input->file.outputStream().use { input.copyTo(it) } }
+                    (resolver.openInputStream(existing)?:throw IOException(context.getString(R.string.download_read_existing_failed))).use { input->file.outputStream().use { input.copyTo(it) } }
                 }catch(error:Exception){file.delete();throw error}
             } else null
             try{
-                (resolver.openOutputStream(uri,"rwt")?:throw IOException("无法写入下载目录")).use { it.write(bytes) }
-                check(resolver.update(uri,ContentValues().apply { put(MediaStore.Downloads.IS_PENDING,0);put(MediaStore.Downloads.MIME_TYPE,mime) },null,null)>0) { "下载文件未能完成保存" }
+                (resolver.openOutputStream(uri,"rwt")?:throw IOException(context.getString(R.string.download_write_failed))).use { it.write(bytes) }
+                check(resolver.update(uri,ContentValues().apply { put(MediaStore.Downloads.IS_PENDING,0);put(MediaStore.Downloads.MIME_TYPE,mime) },null,null)>0) { context.getString(R.string.download_finalize_failed) }
                 return uri.toString()
             }catch(error:Exception){
                 try {
-                    if(backup!=null)(resolver.openOutputStream(uri,"rwt")?:throw IOException("无法恢复已有下载")).use { output->backup.inputStream().use { it.copyTo(output) } }
+                    if(backup!=null)(resolver.openOutputStream(uri,"rwt")?:throw IOException(context.getString(R.string.download_restore_failed))).use { output->backup.inputStream().use { it.copyTo(output) } }
                     else resolver.delete(uri,null,null)
                 }catch(restoreError:Exception){error.addSuppressed(restoreError)}
                 throw error
             }finally{backup?.delete()}
         }
         @Suppress("DEPRECATION") val directory=File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),"CNote")
-        check(directory.isDirectory||directory.mkdirs()) { "无法创建下载目录" }
+        check(directory.isDirectory||directory.mkdirs()) { context.getString(R.string.update_download_dir_failed) }
         return replaceFile(directory,name,bytes).absolutePath
     }
     internal fun replaceFile(directory:File,name:String,bytes:ByteArray):File {

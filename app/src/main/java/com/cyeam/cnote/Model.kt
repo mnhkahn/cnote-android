@@ -12,13 +12,13 @@ data class Note(
 )
 data class Summary(val id:String,val title:String,val modified:Long,val dirty:Boolean,val conflict:Boolean,val needsApproval:Boolean)
 data class Session(val id:String="",val name:String="",val authenticated:Boolean=false)
-data class UiState(val notes:List<Summary> = emptyList(),val session:Session=Session(),val selected:String?=null,val status:String="离线可用 · 笔记保存在本机",val busy:Boolean=false)
+data class UiState(val notes:List<Summary> = emptyList(),val session:Session=Session(),val selected:String?=null,val status:String=AppStrings.get(R.string.offline_available_status,"Available offline · Notes stay on this device"),val busy:Boolean=false)
 
 object Rules {
     const val MAX_HTML=20*1024*1024
     fun title(value:String):String {
         val name=value.trim().removeSuffix(".html")
-        require(name.isNotEmpty()&&name.toByteArray().size<=160&&!name.any { it.isISOControl()||it in "\\/:*?\"<>|" }) { "标题不能为空，最多 160 字节，不能包含文件路径字符" }
+        require(name.isNotEmpty()&&name.toByteArray().size<=160&&!name.any { it.isISOControl()||it in "\\/:*?\"<>|" }) { AppStrings.get(R.string.note_title_invalid,"Title cannot be empty, must be 160 bytes or fewer, and cannot contain path characters.") }
         return name
     }
     fun displayTitle(value:String)=value.removeSuffix(".html").replace(Regex("--[a-zA-Z0-9]{8}$"),"")

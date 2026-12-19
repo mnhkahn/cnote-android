@@ -22,6 +22,7 @@ class CNoteApp:Application() {
     val shared by lazy { SharedRuntime(this) }
     override fun onCreate() {
         super.onCreate()
+        AppStrings.init(this)
         ReminderNotifications.ensureChannel(this)
         ReminderScheduler.schedulePeriodicSync(this)
         scope.launch { runCatching { analytics.initialize() } }

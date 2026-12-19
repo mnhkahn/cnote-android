@@ -42,8 +42,9 @@ class AppUpdaterTest {
             InstrumentationRegistry.getInstrumentation().runOnMainSync { updater.checkForUpdate(true) }
             assertTrue(entered.await(5,TimeUnit.SECONDS));updater.checkForUpdate(true);Thread.sleep(100);assertEquals(1,calls.get());release.countDown()
             val until=System.nanoTime()+TimeUnit.SECONDS.toNanos(5)
-            while(updater.state.value.message!="已是最新版本"&&System.nanoTime()<until)Thread.sleep(20)
-            assertEquals(UpdateStage.IDLE,updater.state.value.stage);assertEquals("已是最新版本",updater.state.value.message)
+            val upToDate=context.getString(R.string.update_up_to_date)
+            while(updater.state.value.message!=upToDate&&System.nanoTime()<until)Thread.sleep(20)
+            assertEquals(UpdateStage.IDLE,updater.state.value.stage);assertEquals(upToDate,updater.state.value.message)
         }finally { release.countDown();scope.cancel() }
     }
 }

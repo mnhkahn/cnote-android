@@ -695,4 +695,4 @@ open class MainActivity:ComponentActivity() {
         internal const val FEATURE_HOST_STYLE_JS="(()=>{let s=document.getElementById('cnote-android-host-style');if(!s){s=document.createElement('style');s.id='cnote-android-host-style';document.head.appendChild(s);}s.textContent='#trello-tool .trello-header h1,#reminders-tool .rem-heading h1{display:none!important}';})()"
     }
 }
-internal fun java.io.InputStream.readBytesBounded(max:Int):ByteArray { val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384);while(true){val count=read(buffer);if(count<0)break;require(output.size()+count<=max){"图片最大支持 ${max/1024/1024} MB"};output.write(buffer,0,count)};return output.toByteArray() }
+internal fun java.io.InputStream.readBytesBounded(max:Int):ByteArray { val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384);while(true){val count=read(buffer);if(count<0)break;require(output.size()+count<=max){AppStrings.get(R.string.image_max_size_mb,"Images can be up to %1\$d MB.",max/1024/1024)};output.write(buffer,0,count)};return output.toByteArray() }

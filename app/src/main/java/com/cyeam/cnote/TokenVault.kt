@@ -14,6 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 data class Tokens(val access:String,val refresh:String,val expires:Long)
 /** Only an authenticated AES-GCM blob is stored on disk; its key never leaves Android Keystore. */
 class TokenVault(context:Context,private val name:String="oauth-vault") {
+    private val appContext=context.applicationContext
     private val preferences=context.getSharedPreferences(name,Context.MODE_PRIVATE)
     private val alias="com.cyeam.cnote.$name"
     private fun key():SecretKey {
@@ -34,7 +35,7 @@ class TokenVault(context:Context,private val name:String="oauth-vault") {
         val json=JSONObject().put("access",tokens.access).put("refresh",tokens.refresh).put("expires",tokens.expires).toString()
         val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key())
         val blob=cipher.iv+cipher.doFinal(json.toByteArray())
-        check(preferences.edit().putString("session",Base64.encodeToString(blob,Base64.NO_WRAP)).commit()) { "登录凭据保存失败" }
+        check(preferences.edit().putString("session",Base64.encodeToString(blob,Base64.NO_WRAP)).commit()) { appContext.getString(R.string.credentials_save_failed) }
     }
-    @Synchronized fun clear() { check(preferences.edit().clear().commit()) { "清除凭据失败" } }
+    @Synchronized fun clear() { check(preferences.edit().clear().commit()) { appContext.getString(R.string.credentials_clear_failed) } }
 }

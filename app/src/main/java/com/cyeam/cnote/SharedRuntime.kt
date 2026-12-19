@@ -42,12 +42,12 @@ class SharedRuntime(private val app:CNoteApp) {
                     if(vault.get("onedrive-oauth")==null)TokenVault(app).read()?.let { tokens->
                         vault.set("onedrive-oauth",JSONObject().put("access_token",tokens.access).put("refresh_token",tokens.refresh).put("expires_at",tokens.expires/1000).toString())
                     }
-                    check(prefs.edit().putBoolean("oauth-v1",true).commit()) { "登录状态迁移失败" }
+                    check(prefs.edit().putBoolean("oauth-v1",true).commit()) { app.getString(R.string.oauth_migration_failed) }
                 }
                 val directory=File(app.filesDir,"shared-core").apply { mkdirs() }
                 NativeCore.open(File(directory,"notes.db").path,app.getDatabasePath("notes.db").path,File(app.filesDir,"shared-downloads").path,vault)
                 ready.complete(Unit)
-                launch { for(raw in commands)try { NativeCore.dispatch(raw) }catch(t:Exception) { events.send(JSONObject().put("type","error").put("message",t.message)) } }
+                launch { for(raw in commands)try { NativeCore.dispatch(raw) }catch(t:Exception) { events.send(JSONObject().put("type","error").put("message",AppStrings.localizeNativeError(t.message))) } }
                 while(isActive) {
                     val batch=JSONArray(NativeCore.poll())
                     for(i in 0 until batch.length()) {
@@ -75,7 +75,7 @@ class SharedRuntime(private val app:CNoteApp) {
                 }
             } catch(t:Throwable) {
                 ready.completeExceptionally(t)
-                events.send(JSONObject().put("type","error").put("message","共享核心启动失败，原笔记已保留：${t.message}"))
+                events.send(JSONObject().put("type","error").put("message",app.getString(R.string.shared_core_start_failed,AppStrings.localizeNativeError(t.message))))
             }
         }
     }

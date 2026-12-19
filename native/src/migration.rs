@@ -14,8 +14,8 @@ pub fn import_android(target: &Path, legacy: &Path) -> Result<()> {
         return Ok(());
     }
     if legacy.is_file() {
-        let mut uri =
-            url::Url::from_file_path(legacy).map_err(|_| anyhow::anyhow!("旧数据库路径无效"))?;
+        let mut uri = url::Url::from_file_path(legacy)
+            .map_err(|_| anyhow::anyhow!("Invalid legacy database path."))?;
         uri.query_pairs_mut().append_pair("mode", "ro");
         db.execute("ATTACH DATABASE ?1 AS legacy", [uri.as_str()])?;
         let tx = db.transaction()?;
@@ -26,7 +26,7 @@ pub fn import_android(target: &Path, legacy: &Path) -> Result<()> {
         };
         anyhow::ensure!(
             columns.iter().any(|c| c == "loaded"),
-            "旧笔记数据库格式无法识别，未迁移"
+            "Legacy note database format was not recognized and was not migrated."
         );
         tx.execute_batch("INSERT INTO main.notes(id,account,remote_id,title,html,baseline,etag,revision,dirty,deleted,conflict,modified)
             SELECT id,account,remote_id,title,html,baseline,CASE WHEN loaded=0 THEN NULL ELSE etag END,revision,dirty,deleted,conflict,modified FROM legacy.notes WHERE 1
@@ -39,7 +39,8 @@ pub fn import_android(target: &Path, legacy: &Path) -> Result<()> {
             "INSERT INTO settings(key,value) VALUES ('android_import_v1','1')",
             [],
         )?;
-        tx.commit().context("旧笔记迁移失败，原数据未修改")?;
+        tx.commit()
+            .context("Legacy note migration failed. Original data was not modified.")?;
         db.execute_batch("DETACH DATABASE legacy")?;
     } else {
         db.execute(

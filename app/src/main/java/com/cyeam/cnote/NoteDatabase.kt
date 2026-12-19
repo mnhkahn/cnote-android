@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 class NoteDatabase(context:Context,name:String="notes.db"):SQLiteOpenHelper(context,name,null,2) {
+    private val appContext=context.applicationContext
     init { setWriteAheadLoggingEnabled(true) }
     override fun onConfigure(db:SQLiteDatabase) { db.execSQL("PRAGMA synchronous=FULL");db.rawQuery("PRAGMA busy_timeout=5000",null).use { it.moveToFirst() } }
     override fun onCreate(db:SQLiteDatabase) {
@@ -46,15 +47,15 @@ class NoteDatabase(context:Context,name:String="notes.db"):SQLiteOpenHelper(cont
             put("revision",n.revision);put("dirty",n.dirty);put("deleted",n.deleted);put("conflict",n.conflict);put("modified",n.modified);put("loaded",n.loaded)
             put("approved_revision",n.approvedRevision);put("needs_approval",n.needsApproval);put("conflict_html",n.conflictHtml);put("conflict_etag",n.conflictEtag);put("remote_missing",n.remoteMissing)
         }
-        check(writableDatabase.insertWithOnConflict("notes",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L) { "本地写入失败" }
+        check(writableDatabase.insertWithOnConflict("notes",null,v,SQLiteDatabase.CONFLICT_REPLACE)!=-1L) { appContext.getString(R.string.db_write_failed) }
     }
     @Synchronized fun create(title:String,account:String)=Note(account=account,title=Rules.title(title)).also(::put)
     @Synchronized fun saveHtml(id:String,account:String,html:String) {
-        require(html.toByteArray().size<=Rules.MAX_HTML) { "笔记超过 20 MB，请缩小图片或分篇保存" }
+        require(html.toByteArray().size<=Rules.MAX_HTML) { appContext.getString(R.string.note_too_large) }
         val heading=NoteTitle.heading(html)
         writableDatabase.compileStatement("""UPDATE notes SET heading=?5,revision=revision+CASE WHEN html<>?1 THEN 1 ELSE 0 END,dirty=CASE WHEN html<>?1 THEN 1 ELSE dirty END,modified=CASE WHEN html<>?1 THEN ?2 ELSE modified END,html=?1 WHERE id=?3 AND deleted=0 AND loaded=1 AND (account='' OR account=?4)""").use {
             it.bindString(1,html);it.bindLong(2,System.currentTimeMillis());it.bindString(3,id);it.bindString(4,account);it.bindString(5,heading)
-            check(it.executeUpdateDelete()==1) { "笔记已删除、账号已切换或内容尚未加载；草稿仍保留在内存中" }
+            check(it.executeUpdateDelete()==1) { appContext.getString(R.string.note_save_state_invalid) }
         }
     }
     @Synchronized fun list(account:String):List<Summary> =readableDatabase.rawQuery("SELECT id,COALESCE(NULLIF(heading,''),title) AS title,modified,dirty,conflict,needs_approval FROM notes WHERE deleted=0 AND (account='' OR account=?) ORDER BY modified DESC,id",arrayOf(account)).use { c->buildList { while(c.moveToNext())add(Summary(c.string("id"),c.string("title"),c.long("modified"),c.flag("dirty"),c.flag("conflict"),c.flag("needs_approval"))) } }
@@ -66,27 +67,27 @@ class NoteDatabase(context:Context,name:String="notes.db"):SQLiteOpenHelper(cont
     @Synchronized fun setting(key:String):String? =readableDatabase.rawQuery("SELECT value FROM settings WHERE key=?",arrayOf(key)).use { if(it.moveToFirst())it.getString(0) else null }
     @Synchronized fun setting(key:String,value:String) { writableDatabase.insertWithOnConflict("settings",null,ContentValues().apply { put("key",key);put("value",value) },SQLiteDatabase.CONFLICT_REPLACE) }
     @Synchronized fun uploaded(sent:Note,remote:String,etag:String,account:String) { get(sent.id)?.let { put(Rules.acknowledge(it,sent,remote,etag,account)) } }
-    @Synchronized fun claim(id:String,account:String):Note? =get(id)?.also { require(it.account.isEmpty()||it.account==account) { "账号不匹配" } }?.let { n->if(n.account==account)n else n.copy(account=account).also(::put) }
+    @Synchronized fun claim(id:String,account:String):Note? =get(id)?.also { require(it.account.isEmpty()||it.account==account) { appContext.getString(R.string.account_mismatch) } }?.let { n->if(n.account==account)n else n.copy(account=account).also(::put) }
     @Synchronized fun markDeleted(id:String,account:String) {
-        val n=get(id)?:error("笔记不存在");require(n.account.isEmpty()||n.account==account) { "账号不匹配" }
+        val n=get(id)?:error(appContext.getString(R.string.note_not_found));require(n.account.isEmpty()||n.account==account) { appContext.getString(R.string.account_mismatch) }
         if(n.remoteId==null)remove(id) else put(n.copy(deleted=true,dirty=true,needsApproval=false))
     }
     @Synchronized fun conflict(id:String,html:String?,etag:String?,missing:Boolean=false) { get(id)?.let { put(it.copy(deleted=false,dirty=true,conflict=true,needsApproval=false,conflictHtml=html,conflictEtag=etag,remoteMissing=missing)) } }
     @Synchronized fun resolve(id:String,choice:String,account:String,revision:Long?=null,etag:String?=null,merged:String?=null) {
-        val n=get(id)?:error("笔记不存在")
-        require(n.account.isEmpty()||n.account==account) { "账号已切换，请重新打开冲突对比" }
-        require(n.conflict) { "冲突已处理，请重新打开笔记" }
-        require(choice in setOf("mine","cloud","merge")) { "未知冲突处理方式" }
-        require(revision==null||revision==n.revision) { "本地笔记已更新，请重新打开冲突对比" }
-        require(etag==null||etag==n.conflictEtag.orEmpty()) { "云端版本已更新，请重新打开冲突对比" }
+        val n=get(id)?:error(appContext.getString(R.string.note_not_found))
+        require(n.account.isEmpty()||n.account==account) { appContext.getString(R.string.conflict_account_switched) }
+        require(n.conflict) { appContext.getString(R.string.conflict_already_resolved) }
+        require(choice in setOf("mine","cloud","merge")) { appContext.getString(R.string.conflict_unknown_choice) }
+        require(revision==null||revision==n.revision) { appContext.getString(R.string.conflict_local_updated) }
+        require(etag==null||etag==n.conflictEtag.orEmpty()) { appContext.getString(R.string.conflict_cloud_updated) }
         if(n.remoteMissing) {
-            require(choice!="merge") { "云端笔记已删除，请选择保留本地或移除副本" }
+            require(choice!="merge") { appContext.getString(R.string.conflict_cloud_deleted_no_merge) }
             if(choice=="cloud")remove(id) else put(n.copy(remoteId=null,etag=null,baseline="",deleted=false,conflict=false,remoteMissing=false,dirty=true,needsApproval=false,conflictHtml=null,conflictEtag=null))
         } else {
-            val cloud=n.conflictHtml?:error("缺少云端内容，请重新读取")
-            require(!n.conflictEtag.isNullOrEmpty()) { "缺少云端版本，请重新读取" }
-            val html=when(choice) { "cloud"->cloud;"merge"->merged?:error("缺少合并内容");else->n.html }
-            require(html.toByteArray().size<=Rules.MAX_HTML) { "合并结果超过 20 MB" }
+            val cloud=n.conflictHtml?:error(appContext.getString(R.string.conflict_missing_cloud_content))
+            require(!n.conflictEtag.isNullOrEmpty()) { appContext.getString(R.string.conflict_missing_cloud_version) }
+            val html=when(choice) { "cloud"->cloud;"merge"->merged?:error(appContext.getString(R.string.conflict_missing_merged_content));else->n.html }
+            require(html.toByteArray().size<=Rules.MAX_HTML) { appContext.getString(R.string.conflict_merged_too_large) }
             put(n.copy(html=html,baseline=cloud,etag=n.conflictEtag,conflict=false,dirty=choice!="cloud",loaded=true,deleted=false,revision=n.revision+if(choice=="mine")0 else 1,needsApproval=false,conflictHtml=null,conflictEtag=null))
         }
     }

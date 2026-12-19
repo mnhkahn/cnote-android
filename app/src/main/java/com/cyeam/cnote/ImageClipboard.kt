@@ -24,27 +24,27 @@ object ImageClipboard {
         val uri=prepare(context,source)
         withContext(Dispatchers.Main) {
             val clipboard=context.getSystemService(ClipboardManager::class.java)
-            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver,"CNote 图片",uri))
+            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver,context.getString(R.string.clipboard_image_label),uri))
         }
     }
     fun prepare(context:Context,source:String):Uri {
         val bytes=if(source.startsWith("data:image/")) {
-            val comma=source.indexOf(',');require(comma>0&&source.substring(0,comma).endsWith(";base64")) { "图片数据格式错误" }
-            val encoded=source.substring(comma+1);require(encoded.length<=Rules.MAX_HTML*4/3+4) { "图片超过 20 MB" }
+            val comma=source.indexOf(',');require(comma>0&&source.substring(0,comma).endsWith(";base64")) { context.getString(R.string.image_data_invalid) }
+            val encoded=source.substring(comma+1);require(encoded.length<=Rules.MAX_HTML*4/3+4) { context.getString(R.string.image_too_large_20mb) }
             Base64.decode(encoded,Base64.DEFAULT)
         } else {
-            val uri=Uri.parse(source);require(uri.scheme=="https") { "图片地址必须使用 HTTPS" }
+            val uri=Uri.parse(source);require(uri.scheme=="https") { context.getString(R.string.image_url_https_required) }
             client.newCall(Request.Builder().url(source).build()).execute().use { response->
-                check(response.isSuccessful) { "图片下载失败（${response.code}）" }
-                val body=response.body?:error("图片内容为空")
+                check(response.isSuccessful) { context.getString(R.string.image_download_failed,response.code) }
+                val body=response.body?:error(context.getString(R.string.image_empty))
                 body.byteStream().use { it.readBytesBounded(Rules.MAX_HTML) }
             }
         }
-        require(bytes.isNotEmpty()&&bytes.size<=Rules.MAX_HTML) { "图片为空或超过 20 MB" }
+        require(bytes.isNotEmpty()&&bytes.size<=Rules.MAX_HTML) { context.getString(R.string.image_empty_or_too_large) }
         val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
-        val extension=when(bounds.outMimeType) { "image/png"->"png";"image/jpeg"->"jpg";"image/webp"->"webp";"image/gif"->"gif";"image/bmp"->"bmp";else->error("图片格式无效或不支持") }
-        require(bounds.outWidth>0&&bounds.outHeight>0) { "图片无法读取" }
+        val extension=when(bounds.outMimeType) { "image/png"->"png";"image/jpeg"->"jpg";"image/webp"->"webp";"image/gif"->"gif";"image/bmp"->"bmp";else->error(context.getString(R.string.unsupported_image_format)) }
+        require(bounds.outWidth>0&&bounds.outHeight>0) { context.getString(R.string.invalid_image_file) }
         val directory=File(context.cacheDir,"clipboard_images").apply { mkdirs() }
         val file=File(directory,"${UUID.randomUUID()}.$extension");file.writeBytes(bytes)
         return FileProvider.getUriForFile(context,"${context.packageName}.images",file)

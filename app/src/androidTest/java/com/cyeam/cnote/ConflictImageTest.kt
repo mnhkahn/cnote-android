@@ -43,7 +43,7 @@ class ConflictImageTest {
             assertEquals("true",js(scenario,"document.querySelector('.conflict-preview').innerHTML==='<h1>共同</h1><p>云端</p><p>中间</p><p>本地尾部</p>'"))
             repo.db.saveHtml(note.id,"","<p>更新后的本机草稿</p>")
             js(scenario,"document.getElementById('dialog-actions').lastElementChild.click()")
-            await(scenario,"document.getElementById('dialog-body').textContent.includes('本地笔记已更新')")
+            await(scenario,"document.getElementById('dialog-body').textContent.includes(${JSONObject.quote(app.getString(R.string.conflict_local_updated))})")
             assertTrue(repo.db.get(note.id)!!.conflict);assertEquals("<p>更新后的本机草稿</p>",repo.db.get(note.id)!!.html)
             js(scenario,"document.getElementById('dialog-actions').firstElementChild.click()")
             await(scenario,"!document.getElementById('dialog').open")

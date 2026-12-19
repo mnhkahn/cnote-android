@@ -19,15 +19,15 @@ object AiModelConfig {
 
     fun normalizeBaseUrl(raw: String): String {
         val trimmed = raw.trim().trimEnd('/')
-        require(trimmed.isNotEmpty()) { "请填写模型接口 URL" }
+        require(trimmed.isNotEmpty()) { AppStrings.get(R.string.ai_model_url_required, "Enter the API base URL.") }
         val uri = try {
             URI(trimmed)
         } catch (_: Exception) {
-            throw IllegalArgumentException("模型接口 URL 格式无效")
+            throw IllegalArgumentException(AppStrings.get(R.string.ai_model_url_invalid, "Invalid API base URL."))
         }
         val scheme = uri.scheme?.lowercase()
         require((scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()) {
-            "模型接口 URL 必须以 http:// 或 https:// 开头"
+            AppStrings.get(R.string.ai_model_url_scheme, "API base URL must start with http:// or https://.")
         }
         return trimmed
     }
@@ -42,16 +42,16 @@ object AiModelConfig {
         val json = try {
             JSONObject(body)
         } catch (_: Exception) {
-            throw IllegalArgumentException("模型列表返回格式错误")
+            throw IllegalArgumentException(AppStrings.get(R.string.ai_model_response_invalid, "Invalid model list response."))
         }
         val data = json.optJSONArray("data")
-            ?: throw IllegalArgumentException("模型列表缺少 data 字段")
+            ?: throw IllegalArgumentException(AppStrings.get(R.string.ai_model_response_missing_data, "Model list response is missing the data field."))
         val models = sortedSetOf<String>()
         for (i in 0 until data.length()) {
             val id = data.optJSONObject(i)?.optString("id")?.trim().orEmpty()
             if (id.isNotEmpty()) models.add(id)
         }
-        require(models.isNotEmpty()) { "接口未返回任何可用模型" }
+        require(models.isNotEmpty()) { AppStrings.get(R.string.ai_model_none_available, "No available models were returned.") }
         return models.toList()
     }
 
@@ -61,9 +61,9 @@ object AiModelConfig {
             json.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: json.optString("message").takeIf { it.isNotBlank() }
                 ?: json.optString("error").takeIf { it.isNotBlank() }
-                ?: "服务返回错误"
+                ?: AppStrings.get(R.string.ai_model_server_error, "Server returned an error.")
         } catch (_: Exception) {
-            "服务返回错误"
+            AppStrings.get(R.string.ai_model_server_error, "Server returned an error.")
         }
     }
 
@@ -80,13 +80,13 @@ object AiModelConfig {
     fun save(context: Context, url: String, token: String, model: String): AiModelSettings {
         val normalizedUrl = normalizeBaseUrl(url)
         val trimmedModel = model.trim()
-        require(trimmedModel.isNotEmpty() && trimmedModel.length <= 200) { "请填写有效的模型名称" }
+        require(trimmedModel.isNotEmpty() && trimmedModel.length <= 200) { context.getString(R.string.ai_model_name_invalid) }
         val trimmedToken = token.trim()
         val finalToken = if (trimmedToken.isEmpty()) {
             load(context)?.token?.takeIf { it.isNotEmpty() }
-                ?: throw IllegalArgumentException("请填写 API Token")
+                ?: throw IllegalArgumentException(context.getString(R.string.ai_model_token_required))
         } else {
-            require(trimmedToken.length <= 2048) { "API Token 过长" }
+            require(trimmedToken.length <= 2048) { context.getString(R.string.ai_model_token_too_long) }
             trimmedToken
         }
         val payload = JSONObject()
@@ -120,7 +120,7 @@ object AiModelConfig {
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.use { readBoundedUtf8(it) }.orEmpty()
             if (status !in 200..299) {
-                throw IllegalStateException("拉取模型失败（HTTP $status）：${extractErrorDetail(body)}")
+                throw IllegalStateException(AppStrings.get(R.string.ai_model_fetch_failed, "Could not fetch models (HTTP %1\$d): %2\$s", status, extractErrorDetail(body)))
             }
             return parseModelsResponse(body)
         } finally {
@@ -134,7 +134,7 @@ object AiModelConfig {
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(output.size() + count <= MAX_RESPONSE_BYTES) { "模型列表响应过大" }
+            require(output.size() + count <= MAX_RESPONSE_BYTES) { AppStrings.get(R.string.ai_model_response_too_large, "Model list response is too large.") }
             output.write(buffer, 0, count)
         }
         return output.toString(Charsets.UTF_8.name())

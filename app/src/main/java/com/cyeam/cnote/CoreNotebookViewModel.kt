@@ -50,7 +50,7 @@ class CoreNotebookViewModel(app:Application):AndroidViewModel(app),NotebookSessi
                 else if(id in cached)effects.send(JSONObject().put("type","invalidate").put("id",id))
             }
             "selected"->if(wantsEditor&&event.optLong("intent",navigationIntent)>=navigationIntent)mutable.update { it.copy(selected=event.getString("id")) }
-            "saved"->{mutable.update { it.copy(notes=it.notes.map { n->if(n.id==event.optString("id"))n.copy(title=event.optString("title",n.title),dirty=true) else n },status="已保存到本机") };effects.send(event)}
+            "saved"->{mutable.update { it.copy(notes=it.notes.map { n->if(n.id==event.optString("id"))n.copy(title=event.optString("title",n.title),dirty=true) else n },status=getApplication<CNoteApp>().getString(R.string.saved_locally)) };effects.send(event)}
             "title"->mutable.update { it.copy(notes=it.notes.map { n->if(n.id==event.optString("id"))n.copy(title=event.getString("title")) else n }) }
             "dialog"->when(event.optString("kind")) {
                 "login"->effects.send(JSONObject(event.getJSONObject("data").toString()).put("type","login_code"))

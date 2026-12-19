@@ -58,7 +58,7 @@ fn boundary<T>(
         result => {
             let message = match result {
                 Ok(Err(error)) => format!("{error:#}"),
-                _ => "共享核心发生异常，请重启应用".into(),
+                _ => "Shared core encountered an error. Restart the app.".into(),
             };
             if !env.exception_check().unwrap_or(true) {
                 let _ = env.throw_new("java/lang/IllegalStateException", message);
@@ -88,12 +88,16 @@ pub extern "system" fn Java_com_cyeam_cnote_sdk_NativeCore_open(
             object: env.new_global_ref(vault)?,
         });
         shared_core::http::set_client_factory(http_client)?;
-        std::fs::create_dir_all(PathBuf::from(&path).parent().context("数据库目录无效")?)?;
+        std::fs::create_dir_all(
+            PathBuf::from(&path)
+                .parent()
+                .context("Invalid database directory.")?,
+        )?;
         migration::import_android(std::path::Path::new(&path), std::path::Path::new(&legacy))?;
         let session = Session::open(PathBuf::from(path), PathBuf::from(downloads), vault)?;
         SESSION
             .set(session)
-            .map_err(|_| anyhow::anyhow!("共享核心已打开"))?;
+            .map_err(|_| anyhow::anyhow!("Shared core is already open."))?;
         Ok(())
     });
 }
@@ -105,7 +109,10 @@ pub extern "system" fn Java_com_cyeam_cnote_sdk_NativeCore_dispatch(
 ) {
     boundary(&mut env, |env| {
         let raw: String = env.get_string(&raw)?.into();
-        SESSION.get().context("共享核心尚未打开")?.dispatch(&raw)
+        SESSION
+            .get()
+            .context("Shared core is not open.")?
+            .dispatch(&raw)
     });
 }
 #[unsafe(no_mangle)]
@@ -114,7 +121,7 @@ pub extern "system" fn Java_com_cyeam_cnote_sdk_NativeCore_poll(
     _: JObject,
 ) -> jstring {
     boundary(&mut env, |env| {
-        let events = SESSION.get().context("共享核心尚未打开")?.poll()?;
+        let events = SESSION.get().context("Shared core is not open.")?.poll()?;
         Ok(env.new_string(events.to_string())?.into_raw())
     })
     .unwrap_or(std::ptr::null_mut())
